@@ -2,3 +2,4 @@ node_modules/
 native-host/ca/
 native-host/host-error.log
 *.log
+native-host/local.chrometunnel.host.json

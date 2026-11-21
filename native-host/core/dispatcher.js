@@ -1,30 +1,33 @@
 // core/dispatcher.js — the single entry point clients connect to.
 //
 // This module owns the listening socket and the port-retry/backoff
-// housekeeping, and nothing about any specific protocol. Its only job is:
-//   1. Accept the connection.
-//   2. Work out what kind of request this is (today: only "http", which
-//      covers both plain absolute-form HTTP and CONNECT/HTTPS — both
-//      arrive over the same http.Server; tomorrow: something else, like
-//      a raw WebSocket upgrade, detected the same way).
+// housekeeping, and multiplexes incoming connections:
+//   1. Accept incoming TCP connection on the outer net.Server.
+//   2. Sniff initial bytes via core/sniffer:
+//      - SOCKS5 (0x05): routed to protocols/socks5/
+//      - HTTP / HTTPS CONNECT / WebSockets: unshifted and emitted to internal http.Server
 //   3. Hand it to the matching protocol module in protocols/<name>/.
 //
 // Adding support for a new request type later means adding a new
 // protocols/<name>/ folder and registering it below — this file and
 // everything in extension/ stay untouched.
 
+const net = require("net");
 const http = require("http");
+const { EventEmitter } = require("events");
 const { createRelay } = require("./relay");
+const { sniff } = require("./sniffer");
 const httpProtocol = require("../protocols/http");
 const httpsProtocol = require("../protocols/https");
 const wsProtocol = require("../protocols/ws");
+const socks5Protocol = require("../protocols/socks5");
 
 /**
  * @param {object} opts
  * @param {number} opts.port - local port to listen on
  * @param {(job: object) => void} opts.sendToExtension - called with
  *        {id, url, method, headers, body} to forward to the extension.
- * @returns {{ server: http.Server, handleExtensionResponse: (msg: object) => void }}
+ * @returns {{ server: net.Server, handleExtensionResponse: (msg: object) => void }}
  */
 function createDispatcher({ port, sendToExtension }) {
   const {
@@ -41,18 +44,49 @@ function createDispatcher({ port, sendToExtension }) {
   // extension→client frames (and closes) can be routed to the right
   // socket. protocols/ws reads/writes it via the helpers it exports.
   const wsClientTargets = new Map();
+  const upgrades = new EventEmitter();
 
-  // The underlying transport is always a plain http.Server: this is what
-  // gives us both "regular" request events (absolute-form HTTP) and
-  // "connect" events (CONNECT, i.e. what curl/git/npm/pip/VS Code send
-  // for HTTPS targets) on the same listening socket, with no protocol
-  // detection of our own required at the TCP level. Each protocol module
-  // registers the event(s) it cares about.
-  const server = http.createServer();
+  // Internal http.Server for handling standard HTTP, HTTPS CONNECT,
+  // and WebSocket upgrade events without owning the TCP port directly.
+  const httpServer = http.createServer();
 
-  httpProtocol.attach(server, { relayToExtension });
-  httpsProtocol.attach(server, { relayToExtension, relayWsOpen, relayWsMessage, relayWsControl, wsTargets: wsClientTargets });
-  wsProtocol.attach(server, { relayWsOpen, relayWsMessage, relayWsControl, wsTargets: wsClientTargets });
+  httpProtocol.attach(httpServer, { relayToExtension });
+  httpsProtocol.attach(httpServer, {
+    relayToExtension,
+    relayWsOpen,
+    relayWsMessage,
+    relayWsControl,
+    wsTargets: wsClientTargets,
+  });
+  wsProtocol.attach(httpServer, {
+    relayWsOpen,
+    relayWsMessage,
+    relayWsControl,
+    wsTargets: wsClientTargets,
+  });
+
+  const getCertificateForHost =
+    httpsProtocol.getCertificateForHost ||
+    require("../protocols/https/tls-mitm").getCertificateForHost;
+  const handleDecryptedHttpStream = httpsProtocol.handleDecryptedHttpStream;
+
+  // Outer TCP server multiplexes connections between SOCKS5 and HTTP protocols.
+  const server = net.createServer((socket) => {
+    sniff(socket, {
+      onSocks5: (sock, chunk) => {
+        socks5Protocol.handleConnection(sock, chunk, {
+          relayToExtension,
+          getCertificateForHost,
+          handleDecryptedHttpStream,
+          wsClientTargets,
+          upgrades,
+        });
+      },
+      onHttp: (sock) => {
+        httpServer.emit("connection", sock);
+      },
+    });
+  });
 
   // Wire inbound (extension → client) WebSocket traffic to the protocol
   // module so the right client socket gets the bytes/close.

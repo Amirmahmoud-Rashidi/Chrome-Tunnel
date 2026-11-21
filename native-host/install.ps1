@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Installs the chrometunnel native messaging host for Chrome.
 
@@ -55,8 +55,10 @@ $manifestObj = Get-Content $manifestPath -Raw | ConvertFrom-Json
 $manifestObj.path = $hostBatPath
 $manifestObj.allowed_origins = @("chrome-extension://$ExtensionId/")
 
-# ConvertTo-Json escapes backslashes correctly for us.
-$manifestObj | ConvertTo-Json -Depth 5 | Set-Content -Path $manifestPath -Encoding UTF8
+# Write manifest without UTF-8 BOM to ensure Chrome native messaging parser compatibility
+$json = $manifestObj | ConvertTo-Json -Depth 5
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($manifestPath, $json, $utf8NoBom)
 
 Write-Host "Updated manifest: $manifestPath"
 Write-Host "  path            = $($manifestObj.path)"

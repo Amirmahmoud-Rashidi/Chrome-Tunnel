@@ -5,12 +5,22 @@ const {
   buildCorsPreflightHeaders,
   applyCorsResponseHeaders,
 } = require("../../core/cors");
+const pac = require("../pac");
 
 function attach(server, { relayToExtension }) {
   server.on("request", (req, res) => {
     const targetUrl = req.url;
 
     if (!/^https?:\/\//i.test(targetUrl)) {
+      if (pac.isPacUrl(targetUrl)) {
+        const hostHeader = req.headers.host || "";
+        const hostParts = hostHeader.split(":");
+        const proxyHost = hostParts[0] || "127.0.0.1";
+        const proxyPort = hostParts[1] || 8765;
+        pac.handlePacRequest(req, res, { proxyHost, proxyPort });
+        return;
+      }
+
       res.writeHead(400, { "Content-Type": "text/plain" });
       res.end(
         "This proxy expects absolute-form HTTP requests. If you're seeing " +

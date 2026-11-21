@@ -87,9 +87,17 @@ $env:HTTPS_PROXY = "http://127.0.0.1:8765"
 $env:REQUESTS_CA_BUNDLE = "C:\path\to\native-host\ca\ca-cert.pem"
 ```
 
+# curl / generic SOCKS5 (on the same port 8765!)
+curl --socks5 127.0.0.1:8765 https://example.com
+
+# Windows / Browser Automatic Proxy Configuration (PAC)
+# In Windows Settings -> Network & Internet -> Proxy -> Automatic proxy setup:
+# Script address: http://127.0.0.1:8765/proxy.pac
+```
+
 ```jsonc
-// VS Code settings.json
-"http.proxy": "http://127.0.0.1:8765",
+// VS Code settings.json (HTTP or SOCKS5)
+"http.proxy": "http://127.0.0.1:8765", // or "socks5://127.0.0.1:8765"
 "http.proxySupport": "on",
 "http.proxyStrictSSL": false
 ```

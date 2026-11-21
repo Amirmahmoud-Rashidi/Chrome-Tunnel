@@ -297,4 +297,9 @@ function writeTlsResult(tlsSocket, result, context) {
   tlsSocket.end(responseBody);
 }
 
-module.exports = { attach };
+module.exports = {
+  attach,
+  handleDecryptedHttpStream,
+  parseAuthority,
+  getCertificateForHost,
+};

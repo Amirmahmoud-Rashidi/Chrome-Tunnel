@@ -98,8 +98,10 @@ function loadOrCreateCA() {
 const ca = loadOrCreateCA();
 
 // Cache of per-domain leaf certs so we don't regenerate one on every
-// single request to the same host.
+// single request to the same host. Bounded to prevent memory leaks.
 const leafCertCache = new Map();
+const MAX_LEAF_CERTS = 500;
+let serialCounter = 0;
 
 /**
  * Returns { keyPem, certPem } for the given hostname, signed by our local
@@ -114,7 +116,7 @@ function getCertificateForHost(hostname) {
   const cert = pki.createCertificate();
 
   cert.publicKey = keys.publicKey;
-  cert.serialNumber = Date.now().toString(); // unique enough for local use
+  cert.serialNumber = `${Date.now()}${String(++serialCounter).padStart(4, "0")}`;
   cert.validity.notBefore = new Date();
   cert.validity.notAfter = new Date();
   cert.validity.notAfter.setFullYear(cert.validity.notBefore.getFullYear() + 1);
@@ -143,6 +145,10 @@ function getCertificateForHost(hostname) {
     certPem: pki.certificateToPem(cert),
   };
 
+  if (leafCertCache.size >= MAX_LEAF_CERTS) {
+    const oldestKey = leafCertCache.keys().next().value;
+    leafCertCache.delete(oldestKey);
+  }
   leafCertCache.set(hostname, result);
   return result;
 }

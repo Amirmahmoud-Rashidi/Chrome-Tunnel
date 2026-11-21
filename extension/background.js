@@ -316,7 +316,7 @@ function handleWebSocketOpen(message) {
     } else {
       // String message.
       const text = String(data);
-      payload = btoa(unescape(encodeURIComponent(text))); // UTF-8 safe
+      payload = uint8ArrayToBase64(nativeEncoder.encode(text)); // UTF-8 safe
       isBinary = false;
     }
     sendToNative({ id, wsMessage: payload, isBinary });
@@ -348,7 +348,7 @@ function handleWebSocketOpen(message) {
 
 // ---- Keep-alive -----------------------------------------------------------
 const KEEP_ALIVE_ALARM = "chrometunnel-keep-alive";
-chrome.alarms.create(KEEP_ALIVE_ALARM, { periodInMinutes: 0.4 });
+chrome.alarms.create(KEEP_ALIVE_ALARM, { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === KEEP_ALIVE_ALARM) ensureConnected();
 });

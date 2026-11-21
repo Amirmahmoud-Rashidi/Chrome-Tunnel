@@ -1,0 +1,21 @@
+{
+  "name": "chrometunnel",
+  "version": "1.0.0",
+  "description": "Routes HTTP/HTTPS/WebSocket traffic from CLI tools through Chrome network stack",
+  "private": true,
+  "scripts": {
+    "test": "node tests/run.cjs all",
+    "test:core": "node tests/run.cjs core",
+    "test:regressions": "node tests/run.cjs regressions",
+    "test:syntax": "node tests/check-syntax.cjs",
+    "postinstall": "npm install --prefix native-host"
+  },
+  "keywords": [
+    "proxy",
+    "chrome",
+    "native-messaging",
+    "tunnel"
+  ],
+  "author": "",
+  "license": "MIT"
+}
