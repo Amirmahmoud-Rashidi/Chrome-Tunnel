@@ -44,11 +44,46 @@ change fixes.
 
 ## Explore the code
 
-- `extension/background.js`: Chrome extension service worker and request
-  relay.
-- `native-host/host.js`: native-messaging host startup and local dispatcher.
-- `native-host/core/`: dispatching, relay, header, CORS, and sniffing utilities.
+- [Code guide](Code-Guide.md): detailed responsibilities and a map from
+  common changes to source files and tests.
+- [Architecture](Architecture.md): request flow and trust boundaries.
+- `extension/background.js`: Chrome service worker, upstream `fetch()`,
+  WebSocket sessions, timeouts, and native-message handling.
+- `native-host/host.js` and `native-host/native-messaging.js`: host startup and
+  Chrome's length-prefixed JSON message protocol.
+- `native-host/core/`: socket dispatch, protocol sniffing, request/response
+  relay, header handling, and CORS helpers.
 - `native-host/protocols/`: HTTP, HTTPS/TLS, SOCKS5, WebSocket, and PAC handlers.
-- `tests/`: unit, integration, and regression tests.
+- `tests/unit/`, `tests/integration/`, and `tests/regressions/`: focused
+  behavior tests, local end-to-end paths, and cases for previously fixed bugs.
 
-See [Architecture](Architecture.md) for the request flow and trust boundaries.
+## A practical change workflow
+
+1. Trace the request from the local socket, through the native relay, to the
+   extension and back. Decide which layer owns the behavior before editing.
+2. Find the nearest test file under `tests/unit/` or `tests/integration/`.
+   Extend that test for a behavior change; put a previously fixed bug's
+   reproducer in `tests/regressions/bugs.test.cjs`.
+3. Keep protocol-specific logic in its `native-host/protocols/<name>/`
+   directory. Put behavior shared by multiple protocols in `native-host/core/`
+   rather than copying it.
+4. Run the focused test file while iterating, then run `npm test` and
+   `npm run test:syntax` before submitting.
+5. Review the diff for changes to data flow, TLS trust, framing limits,
+   timeouts, error handling, and logging. Redact any logs before sharing.
+
+For example, a change to SOCKS5 greeting parsing belongs first in
+`native-host/protocols/socks5/parser.js` and its parser/handshake tests; a
+change to native message framing belongs in both `native-host/chunking.js`
+and the matching helpers in `extension/background.js`.
+
+## Troubleshooting during development
+
+- Check `native-host/host-error.log` for startup or dispatcher failures.
+- Check `native-host/requests-failed.log` for failed relays, TLS errors,
+  extension errors, and HTTP error statuses. These entries can contain
+  sensitive URLs; redact them before sharing.
+- Inspect the service worker console from `chrome://extensions` for extension
+  connection and fetch errors.
+- Confirm Chrome was fully restarted after native-host registration and that
+  the extension ID in the native host manifest matches the unpacked extension.

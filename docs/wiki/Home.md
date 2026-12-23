@@ -6,6 +6,8 @@ developing changes, or maintaining a fork.
 
 ## Pages
 
+- [Code guide](Code-Guide.md): source-file responsibilities, request flow, and
+  where to start when changing a behavior.
 - [Development guide](Development.md): local prerequisites, dependency setup,
   tests, and a suggested development workflow.
 - [Architecture](Architecture.md): how the extension, native host, and protocol
