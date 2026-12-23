@@ -201,6 +201,12 @@ npm run test:syntax      # JavaScript syntax check
 GitHub Actions runs syntax, core, and regression tests on Windows and Ubuntu
 with Node.js 22 and 24.
 
+## Documentation
+
+- [Project wiki](docs/wiki/Home.md): development, architecture, and forking guides.
+- [Contributing](CONTRIBUTING.md): bug reports and pull requests.
+- [Security policy](SECURITY.md): how to report a vulnerability privately.
+
 ## Project structure
 
 ```text
