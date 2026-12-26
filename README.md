@@ -50,7 +50,8 @@ routes other connections to the HTTP handlers. PAC requests are served locally
 and do not go through the Chrome extension. The generated PAC script bypasses
 localhost and private IPv4 addresses, then tries SOCKS5, SOCKS, HTTP proxy, and
 finally `DIRECT`. **Because `DIRECT` is a fallback, PAC mode can connect
-directly if the proxy options fail.**
+directly if the proxy options fail. So be aware if you use this tool for sensitive tasks which needs VPN.  
+It is better use built-in proxy settings of Apps instead of windows and PAC mode.**
 
 HTTPS is not passed through as an opaque `CONNECT` tunnel. The native host
 terminates TLS locally with a generated, per-domain certificate, forwards the
